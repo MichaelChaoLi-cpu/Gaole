@@ -1,0 +1,907 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>稿乐 · 论文稿件管理系统</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    background: #f5f5f7;
+    color: #1d1d1f;
+    min-height: 100vh;
+  }
+
+  /* ── Header ── */
+  header {
+    background: rgba(255,255,255,0.85);
+    backdrop-filter: saturate(180%) blur(20px);
+    -webkit-backdrop-filter: saturate(180%) blur(20px);
+    border-bottom: 1px solid #d2d2d7;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    padding: 0 24px;
+  }
+  header h1 {
+    font-size: 1.15rem;
+    font-weight: 600;
+    line-height: 52px;
+    letter-spacing: -0.3px;
+    color: #1d1d1f;
+  }
+
+  /* ── Layout ── */
+  .container {
+    max-width: 1100px;
+    margin: 0 auto;
+    padding: 28px 20px 60px;
+  }
+
+  /* ── Tab bar ── */
+  .tab-bar {
+    display: flex;
+    gap: 4px;
+    background: #e5e5ea;
+    border-radius: 12px;
+    padding: 4px;
+    margin-bottom: 24px;
+    width: fit-content;
+  }
+  .tab-btn {
+    padding: 8px 22px;
+    border: none;
+    border-radius: 9px;
+    font-size: 0.92rem;
+    font-weight: 500;
+    cursor: pointer;
+    background: transparent;
+    color: #636366;
+    transition: background 0.18s, color 0.18s, box-shadow 0.18s;
+  }
+  .tab-btn.active {
+    background: #fff;
+    color: #1d1d1f;
+    box-shadow: 0 1px 4px rgba(0,0,0,0.12);
+  }
+  .tab-btn:hover:not(.active) { color: #1d1d1f; }
+
+  /* ── Tab panels ── */
+  .tab-panel { display: none; }
+  .tab-panel.active { display: block; }
+
+  /* ── Card ── */
+  .card {
+    background: #fff;
+    border-radius: 16px;
+    box-shadow: 0 2px 12px rgba(0,0,0,0.07);
+    padding: 28px 28px;
+  }
+
+  /* ── Section header ── */
+  .section-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 18px;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  .section-header h2 {
+    font-size: 1.05rem;
+    font-weight: 600;
+  }
+  .count-badge {
+    font-size: 0.82rem;
+    color: #636366;
+    background: #f2f2f7;
+    padding: 3px 10px;
+    border-radius: 20px;
+  }
+
+  /* ── Buttons ── */
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 18px;
+    border-radius: 9px;
+    border: none;
+    font-size: 0.88rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: opacity 0.15s, transform 0.1s;
+  }
+  .btn:active { transform: scale(0.97); }
+  .btn-primary { background: #0071e3; color: #fff; }
+  .btn-primary:hover { opacity: 0.88; }
+  .btn-secondary { background: #f2f2f7; color: #1d1d1f; }
+  .btn-secondary:hover { background: #e5e5ea; }
+  .btn-danger { background: #ff3b30; color: #fff; }
+  .btn-danger:hover { opacity: 0.88; }
+  .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+  .btn-row {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-bottom: 18px;
+  }
+
+  /* ── Table ── */
+  .table-wrap {
+    overflow-x: auto;
+    border-radius: 10px;
+    border: 1px solid #e5e5ea;
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.88rem;
+  }
+  thead th {
+    background: #f9f9fb;
+    font-weight: 600;
+    padding: 11px 14px;
+    text-align: left;
+    border-bottom: 1px solid #e5e5ea;
+    white-space: nowrap;
+    color: #48484a;
+    font-size: 0.82rem;
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+  }
+  tbody tr { transition: background 0.12s; }
+  tbody tr:hover { background: #f5f5f7; }
+  tbody tr + tr td { border-top: 1px solid #f2f2f7; }
+  tbody td {
+    padding: 11px 14px;
+    vertical-align: middle;
+    color: #1d1d1f;
+  }
+  tbody td.muted { color: #8e8e93; font-size: 0.82rem; }
+  input[type="checkbox"] {
+    width: 16px; height: 16px;
+    accent-color: #0071e3;
+    cursor: pointer;
+  }
+
+  /* Status badge */
+  .badge {
+    display: inline-block;
+    padding: 2px 9px;
+    border-radius: 20px;
+    font-size: 0.78rem;
+    font-weight: 500;
+  }
+  .badge-draft   { background: #f2f2f7; color: #636366; }
+  .badge-active  { background: #e3f0fd; color: #0071e3; }
+  .badge-accept  { background: #d1f5e0; color: #1c7c3e; }
+  .badge-reject  { background: #fde8e7; color: #c0392b; }
+  .badge-pub     { background: #fef9e7; color: #a07c00; }
+
+  /* ── Empty state ── */
+  .empty-state {
+    text-align: center;
+    padding: 52px 20px;
+    color: #8e8e93;
+  }
+  .empty-state .icon { font-size: 2.8rem; margin-bottom: 12px; }
+  .empty-state p { font-size: 0.95rem; }
+
+  /* ── Form ── */
+  .form-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 18px 24px;
+    margin-top: 20px;
+  }
+  @media (max-width: 640px) { .form-grid { grid-template-columns: 1fr; } }
+
+  .form-group { display: flex; flex-direction: column; gap: 6px; }
+  .form-group label {
+    font-size: 0.82rem;
+    font-weight: 600;
+    color: #48484a;
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+  }
+  .form-group input,
+  .form-group select {
+    padding: 10px 13px;
+    border: 1.5px solid #d2d2d7;
+    border-radius: 9px;
+    font-size: 0.92rem;
+    font-family: inherit;
+    color: #1d1d1f;
+    background: #fff;
+    transition: border-color 0.15s, box-shadow 0.15s;
+    outline: none;
+  }
+  .form-group input:focus,
+  .form-group select:focus {
+    border-color: #0071e3;
+    box-shadow: 0 0 0 3px rgba(0,113,227,0.15);
+  }
+
+  /* File input area */
+  .file-zone {
+    border: 2px dashed #d2d2d7;
+    border-radius: 12px;
+    padding: 24px 20px;
+    text-align: center;
+    transition: border-color 0.15s, background 0.15s;
+    margin-bottom: 20px;
+    cursor: pointer;
+    position: relative;
+  }
+  .file-zone:hover, .file-zone.drag-over {
+    border-color: #0071e3;
+    background: #f0f6ff;
+  }
+  .file-zone input[type="file"] {
+    position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%;
+  }
+  .file-zone .file-icon { font-size: 2rem; margin-bottom: 8px; color: #0071e3; }
+  .file-zone .file-label { font-size: 0.9rem; color: #48484a; }
+  .file-zone .file-name {
+    margin-top: 8px;
+    font-size: 0.85rem;
+    color: #0071e3;
+    font-weight: 500;
+  }
+  .file-zone .file-hint { font-size: 0.78rem; color: #8e8e93; margin-top: 4px; }
+
+  /* Parse controls row */
+  .parse-row {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    flex-wrap: wrap;
+    margin-bottom: 6px;
+  }
+  .spinner {
+    display: inline-block;
+    width: 18px; height: 18px;
+    border: 2.5px solid #d2d2d7;
+    border-top-color: #0071e3;
+    border-radius: 50%;
+    animation: spin 0.7s linear infinite;
+    flex-shrink: 0;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .status-msg {
+    font-size: 0.88rem;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .status-msg.success { color: #1c7c3e; }
+  .status-msg.error   { color: #c0392b; }
+  .status-msg.info    { color: #0071e3; }
+
+  .form-footer {
+    margin-top: 26px;
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+
+  /* Divider with label */
+  .divider {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin: 22px 0 6px;
+    color: #8e8e93;
+    font-size: 0.8rem;
+    font-weight: 500;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+  }
+  .divider::before, .divider::after {
+    content: "";
+    flex: 1;
+    height: 1px;
+    background: #e5e5ea;
+  }
+
+  /* ── Chat ── */
+  .chat-wrap {
+    display: flex;
+    flex-direction: column;
+    height: 560px;
+  }
+  .chat-messages {
+    flex: 1;
+    overflow-y: auto;
+    padding: 16px 4px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    scroll-behavior: smooth;
+  }
+  .chat-messages::-webkit-scrollbar { width: 5px; }
+  .chat-messages::-webkit-scrollbar-thumb { background: #d2d2d7; border-radius: 10px; }
+
+  .msg-row {
+    display: flex;
+    flex-direction: column;
+    max-width: 76%;
+  }
+  .msg-row.user { align-self: flex-end; align-items: flex-end; }
+  .msg-row.ai   { align-self: flex-start; align-items: flex-start; }
+
+  .msg-bubble {
+    padding: 11px 16px;
+    border-radius: 16px;
+    font-size: 0.92rem;
+    line-height: 1.55;
+    word-break: break-word;
+    white-space: pre-wrap;
+  }
+  .msg-row.user .msg-bubble {
+    background: #0071e3;
+    color: #fff;
+    border-bottom-right-radius: 4px;
+  }
+  .msg-row.ai .msg-bubble {
+    background: #fff;
+    color: #1d1d1f;
+    border-bottom-left-radius: 4px;
+    box-shadow: 0 1px 6px rgba(0,0,0,0.08);
+  }
+  .msg-row.ai .msg-bubble.thinking {
+    color: #8e8e93;
+    font-style: italic;
+  }
+
+  .msg-meta {
+    font-size: 0.72rem;
+    color: #8e8e93;
+    margin-top: 4px;
+    padding: 0 4px;
+  }
+
+  .chat-input-row {
+    display: flex;
+    gap: 10px;
+    padding-top: 14px;
+    border-top: 1px solid #f2f2f7;
+    margin-top: 4px;
+  }
+  .chat-input {
+    flex: 1;
+    padding: 11px 16px;
+    border: 1.5px solid #d2d2d7;
+    border-radius: 24px;
+    font-size: 0.92rem;
+    font-family: inherit;
+    outline: none;
+    transition: border-color 0.15s, box-shadow 0.15s;
+    resize: none;
+    line-height: 1.4;
+  }
+  .chat-input:focus {
+    border-color: #0071e3;
+    box-shadow: 0 0 0 3px rgba(0,113,227,0.15);
+  }
+  .btn-send {
+    padding: 11px 20px;
+    background: #0071e3;
+    color: #fff;
+    border: none;
+    border-radius: 24px;
+    font-size: 0.9rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: opacity 0.15s;
+    white-space: nowrap;
+    align-self: flex-end;
+  }
+  .btn-send:hover { opacity: 0.88; }
+  .btn-send:disabled { opacity: 0.45; cursor: not-allowed; }
+
+  /* Notification toast */
+  #toast {
+    position: fixed;
+    bottom: 30px;
+    left: 50%;
+    transform: translateX(-50%) translateY(20px);
+    background: #1d1d1f;
+    color: #fff;
+    padding: 12px 24px;
+    border-radius: 24px;
+    font-size: 0.9rem;
+    opacity: 0;
+    transition: opacity 0.3s, transform 0.3s;
+    pointer-events: none;
+    z-index: 9999;
+    max-width: 90vw;
+    text-align: center;
+  }
+  #toast.show {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+  #toast.success { background: #1c7c3e; }
+  #toast.error   { background: #c0392b; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>稿乐 <span style="font-weight:400;font-size:0.7em;opacity:0.7;">论文稿件管理系统</span></h1>
+</header>
+
+<div class="container">
+  <div class="tab-bar">
+    <button class="tab-btn active" onclick="switchTab('list')">论文列表</button>
+    <button class="tab-btn"        onclick="switchTab('register')">注册新论文</button>
+    <button class="tab-btn"        onclick="switchTab('chat')">Agent 对话</button>
+  </div>
+
+  <!-- ══════════════════════════════════════════════ TAB 1 ══ -->
+  <div id="tab-list" class="tab-panel active">
+    <div class="card">
+      <div class="section-header">
+        <h2>论文列表</h2>
+        <span class="count-badge" id="paper-count">共 0 篇论文</span>
+      </div>
+      <div class="btn-row">
+        <button class="btn btn-secondary" onclick="loadPapers()">&#8635; 刷新</button>
+        <button class="btn btn-danger"    onclick="deleteSelected()" id="delete-btn">删除选中</button>
+      </div>
+      <div id="list-content"></div>
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════════════════════ TAB 2 ══ -->
+  <div id="tab-register" class="tab-panel">
+    <div class="card">
+      <div class="section-header">
+        <h2>注册新论文</h2>
+      </div>
+
+      <div class="file-zone" id="file-zone">
+        <input type="file" id="docx-file" accept=".docx" onchange="onFileChange()" />
+        <div class="file-icon">&#128196;</div>
+        <div class="file-label">点击选择或拖拽 .docx 文件到此处</div>
+        <div class="file-name" id="file-name-display" style="display:none"></div>
+        <div class="file-hint">.docx 格式，最大 20 MB</div>
+      </div>
+
+      <div class="parse-row">
+        <button class="btn btn-secondary" id="parse-btn" onclick="parsePaper()" disabled>解析文件</button>
+        <div id="parse-status"></div>
+      </div>
+
+      <div class="divider">论文信息</div>
+
+      <div class="form-grid" id="paper-form">
+        <div class="form-group">
+          <label for="f-id">论文代号</label>
+          <input id="f-id" type="text" placeholder="例如 P001" />
+        </div>
+        <div class="form-group">
+          <label for="f-title">论文标题</label>
+          <input id="f-title" type="text" placeholder="输入论文标题" />
+        </div>
+        <div class="form-group">
+          <label for="f-journal">当前期刊</label>
+          <input id="f-journal" type="text" placeholder="期刊名称" />
+        </div>
+        <div class="form-group">
+          <label for="f-req">当前投稿需求</label>
+          <input id="f-req" type="text" placeholder="例如：修改后再审" />
+        </div>
+        <div class="form-group">
+          <label for="f-status">论文状态</label>
+          <select id="f-status">
+            <option>草稿</option>
+            <option>投稿中</option>
+            <option>已接受</option>
+            <option>已拒绝</option>
+            <option>已发表</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="f-stage">阶段</label>
+          <select id="f-stage">
+            <option>初稿</option>
+            <option>修改中</option>
+            <option>终稿</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="form-footer">
+        <button class="btn btn-primary" id="register-btn" onclick="registerPaper()">确认注册</button>
+        <button class="btn btn-secondary" onclick="resetForm()">重置</button>
+        <div id="register-status"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════════════════════ TAB 3 ══ -->
+  <div id="tab-chat" class="tab-panel">
+    <div class="card">
+      <div class="section-header">
+        <h2>Agent 对话</h2>
+        <span style="font-size:0.82rem;color:#8e8e93;">向 AI 询问关于当前论文库的任何问题</span>
+      </div>
+      <div class="chat-wrap">
+        <div class="chat-messages" id="chat-messages">
+          <div class="msg-row ai">
+            <div class="msg-bubble">你好！我是论文管理助手。你可以问我关于已注册论文的任何问题，例如「当前有哪些论文在投稿中？」</div>
+            <div class="msg-meta">AI 助手</div>
+          </div>
+        </div>
+        <div class="chat-input-row">
+          <textarea
+            id="chat-input"
+            class="chat-input"
+            rows="1"
+            placeholder="输入你的问题，按 Enter 发送，Shift+Enter 换行…"
+            onkeydown="chatKeydown(event)"
+            oninput="autoResize(this)"
+          ></textarea>
+          <button class="btn-send" id="send-btn" onclick="sendChat()">发送</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+// ════════════════════════════════════════════════════════════════
+// Utilities
+// ════════════════════════════════════════════════════════════════
+let _toastTimer = null;
+function showToast(msg, type = "") {
+  const el = document.getElementById("toast");
+  el.textContent = msg;
+  el.className = "show" + (type ? " " + type : "");
+  if (_toastTimer) clearTimeout(_toastTimer);
+  _toastTimer = setTimeout(() => { el.className = ""; }, 3200);
+}
+
+function setStatus(id, msg, type) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  if (!msg) { el.innerHTML = ""; return; }
+  const icons = { success: "✓", error: "✕", info: "⋯" };
+  el.innerHTML = `<span class="status-msg ${type}">${icons[type] || ""} ${msg}</span>`;
+}
+
+function statusBadge(status) {
+  const map = {
+    "草稿":  ["badge-draft",  "草稿"],
+    "投稿中":["badge-active", "投稿中"],
+    "已接受":["badge-accept", "已接受"],
+    "已拒绝":["badge-reject", "已拒绝"],
+    "已发表":["badge-pub",    "已发表"],
+  };
+  const [cls, label] = map[status] || ["badge-draft", status || "—"];
+  return `<span class="badge ${cls}">${label}</span>`;
+}
+
+function fmtCell(v) {
+  return v ? v : '<span class="muted">—</span>';
+}
+
+// ════════════════════════════════════════════════════════════════
+// Tab switching
+// ════════════════════════════════════════════════════════════════
+function switchTab(name) {
+  document.querySelectorAll(".tab-panel").forEach(p => p.classList.remove("active"));
+  document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+  document.getElementById("tab-" + name).classList.add("active");
+  const idx = { list: 0, register: 1, chat: 2 }[name];
+  document.querySelectorAll(".tab-btn")[idx].classList.add("active");
+  if (name === "list") loadPapers();
+}
+
+// ════════════════════════════════════════════════════════════════
+// Tab 1 — Paper list
+// ════════════════════════════════════════════════════════════════
+let _papers = [];
+
+async function loadPapers() {
+  try {
+    const res = await fetch("/api/papers");
+    _papers = await res.json();
+    renderPapers(_papers);
+  } catch(e) {
+    document.getElementById("list-content").innerHTML =
+      `<div class="empty-state"><div class="icon">⚠</div><p>加载失败：${e.message}</p></div>`;
+  }
+}
+
+function renderPapers(papers) {
+  const countEl = document.getElementById("paper-count");
+  countEl.textContent = `共 ${papers.length} 篇论文`;
+
+  const container = document.getElementById("list-content");
+  if (!papers.length) {
+    container.innerHTML = `
+      <div class="empty-state">
+        <div class="icon">📄</div>
+        <p>暂无论文记录，请前往「注册新论文」标签页添加。</p>
+      </div>`;
+    return;
+  }
+
+  const rows = papers.map((p, i) => `
+    <tr>
+      <td><input type="checkbox" class="row-check" data-id="${p.paper_id || ''}" /></td>
+      <td><strong>${fmtCell(p.paper_id)}</strong></td>
+      <td>${fmtCell(p.title)}</td>
+      <td>${statusBadge(p.status)}</td>
+      <td class="muted">${fmtCell(p.journal)}</td>
+      <td class="muted">${fmtCell(p.stage)}</td>
+      <td class="muted">${fmtCell(p.requirements)}</td>
+    </tr>`).join("");
+
+  container.innerHTML = `
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th style="width:36px">
+              <input type="checkbox" id="check-all" onchange="toggleAll(this)" title="全选" />
+            </th>
+            <th>论文代号</th>
+            <th>论文标题</th>
+            <th>论文状态</th>
+            <th>当前期刊</th>
+            <th>阶段</th>
+            <th>当前投稿需求</th>
+          </tr>
+        </thead>
+        <tbody>${rows}</tbody>
+      </table>
+    </div>`;
+}
+
+function toggleAll(master) {
+  document.querySelectorAll(".row-check").forEach(c => c.checked = master.checked);
+}
+
+async function deleteSelected() {
+  const checked = [...document.querySelectorAll(".row-check:checked")];
+  if (!checked.length) { showToast("请先勾选要删除的论文", "error"); return; }
+  const ids = checked.map(c => c.dataset.id).filter(Boolean);
+  if (!confirm(`确定删除选中的 ${ids.length} 篇论文吗？`)) return;
+  try {
+    await Promise.all(ids.map(id => fetch(`/api/papers/${encodeURIComponent(id)}`, { method: "DELETE" })));
+    showToast(`已删除 ${ids.length} 篇论文`, "success");
+    await loadPapers();
+  } catch(e) {
+    showToast("删除失败：" + e.message, "error");
+  }
+}
+
+// ════════════════════════════════════════════════════════════════
+// Tab 2 — Register
+// ════════════════════════════════════════════════════════════════
+let _selectedFile = null;
+
+function onFileChange() {
+  const input = document.getElementById("docx-file");
+  _selectedFile = input.files[0] || null;
+  const nameEl = document.getElementById("file-name-display");
+  const parseBtn = document.getElementById("parse-btn");
+  if (_selectedFile) {
+    nameEl.textContent = _selectedFile.name;
+    nameEl.style.display = "";
+    parseBtn.disabled = false;
+  } else {
+    nameEl.style.display = "none";
+    parseBtn.disabled = true;
+  }
+  setStatus("parse-status", "", "");
+}
+
+// Drag-and-drop
+const fileZone = document.getElementById("file-zone");
+fileZone.addEventListener("dragover", e => { e.preventDefault(); fileZone.classList.add("drag-over"); });
+fileZone.addEventListener("dragleave", () => fileZone.classList.remove("drag-over"));
+fileZone.addEventListener("drop", e => {
+  e.preventDefault();
+  fileZone.classList.remove("drag-over");
+  const f = e.dataTransfer.files[0];
+  if (f && f.name.endsWith(".docx")) {
+    const dt = new DataTransfer();
+    dt.items.add(f);
+    document.getElementById("docx-file").files = dt.files;
+    onFileChange();
+  } else {
+    showToast("请上传 .docx 格式文件", "error");
+  }
+});
+
+async function parsePaper() {
+  if (!_selectedFile) return;
+  const btn = document.getElementById("parse-btn");
+  btn.disabled = true;
+  setStatus("parse-status", '<span class="spinner"></span> 解析中，请稍候…', "info");
+
+  try {
+    const fd = new FormData();
+    fd.append("file", _selectedFile);
+    const res = await fetch("/api/papers/parse", { method: "POST", body: fd });
+    const data = await res.json();
+    if (data.error) throw new Error(data.error);
+    fillForm(data);
+    setStatus("parse-status", "解析成功，请确认并补充信息", "success");
+  } catch(e) {
+    setStatus("parse-status", "解析失败：" + e.message, "error");
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+function fillForm(info) {
+  const set = (id, val) => { if (val) document.getElementById(id).value = val; };
+  set("f-id",      info.paper_id);
+  set("f-title",   info.title);
+  set("f-journal", info.journal);
+  set("f-req",     info.requirements);
+  setSelect("f-status", info.status);
+  setSelect("f-stage",  info.stage);
+}
+
+function setSelect(id, val) {
+  if (!val) return;
+  const sel = document.getElementById(id);
+  for (let i = 0; i < sel.options.length; i++) {
+    if (sel.options[i].text === val) { sel.selectedIndex = i; break; }
+  }
+}
+
+async function registerPaper() {
+  const paper_id = document.getElementById("f-id").value.trim();
+  if (!paper_id) { showToast("论文代号不能为空", "error"); return; }
+
+  const paper = {
+    paper_id,
+    title:        document.getElementById("f-title").value.trim(),
+    journal:      document.getElementById("f-journal").value.trim(),
+    requirements: document.getElementById("f-req").value.trim(),
+    status:       document.getElementById("f-status").value,
+    stage:        document.getElementById("f-stage").value,
+  };
+
+  const btn = document.getElementById("register-btn");
+  btn.disabled = true;
+  setStatus("register-status", '<span class="spinner"></span> 注册中…', "info");
+
+  try {
+    let res;
+    if (_selectedFile) {
+      const fd = new FormData();
+      fd.append("file", _selectedFile);
+      fd.append("paper", JSON.stringify(paper));
+      res = await fetch("/api/papers/register", { method: "POST", body: fd });
+    } else {
+      res = await fetch("/api/papers/register", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ paper }),
+      });
+    }
+    const data = await res.json();
+    if (data.error) throw new Error(data.error);
+    showToast(`论文「${paper.title || paper_id}」注册成功！`, "success");
+    resetForm();
+    switchTab("list");
+  } catch(e) {
+    setStatus("register-status", "注册失败：" + e.message, "error");
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+function resetForm() {
+  _selectedFile = null;
+  document.getElementById("docx-file").value = "";
+  document.getElementById("file-name-display").style.display = "none";
+  document.getElementById("parse-btn").disabled = true;
+  ["f-id","f-title","f-journal","f-req"].forEach(id => document.getElementById(id).value = "");
+  document.getElementById("f-status").selectedIndex = 0;
+  document.getElementById("f-stage").selectedIndex = 0;
+  setStatus("parse-status", "", "");
+  setStatus("register-status", "", "");
+}
+
+// ════════════════════════════════════════════════════════════════
+// Tab 3 — Chat
+// ════════════════════════════════════════════════════════════════
+function autoResize(el) {
+  el.style.height = "auto";
+  el.style.height = Math.min(el.scrollHeight, 140) + "px";
+}
+
+function chatKeydown(e) {
+  if (e.key === "Enter" && !e.shiftKey) {
+    e.preventDefault();
+    sendChat();
+  }
+}
+
+function now() {
+  return new Date().toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit" });
+}
+
+function appendMsg(role, text, extra) {
+  const msgs = document.getElementById("chat-messages");
+  const row = document.createElement("div");
+  row.className = "msg-row " + role;
+  const bubble = document.createElement("div");
+  bubble.className = "msg-bubble" + (extra ? " " + extra : "");
+  bubble.textContent = text;
+  const meta = document.createElement("div");
+  meta.className = "msg-meta";
+  meta.textContent = role === "user" ? "你 · " + now() : "AI 助手 · " + now();
+  row.appendChild(bubble);
+  row.appendChild(meta);
+  msgs.appendChild(row);
+  msgs.scrollTop = msgs.scrollHeight;
+  return bubble;
+}
+
+async function sendChat() {
+  const input = document.getElementById("chat-input");
+  const msg = input.value.trim();
+  if (!msg) return;
+
+  const sendBtn = document.getElementById("send-btn");
+  input.value = "";
+  input.style.height = "auto";
+  sendBtn.disabled = true;
+
+  appendMsg("user", msg);
+
+  // Thinking placeholder
+  const thinkingBubble = appendMsg("ai", "思考中…", "thinking");
+
+  try {
+    const res = await fetch("/api/chat", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ message: msg }),
+    });
+    const data = await res.json();
+    if (data.error) {
+      thinkingBubble.textContent = "错误：" + data.error;
+      thinkingBubble.classList.remove("thinking");
+      thinkingBubble.style.color = "#c0392b";
+    } else {
+      thinkingBubble.textContent = data.reply;
+      thinkingBubble.classList.remove("thinking");
+    }
+  } catch(e) {
+    thinkingBubble.textContent = "请求失败：" + e.message;
+    thinkingBubble.classList.remove("thinking");
+    thinkingBubble.style.color = "#c0392b";
+  } finally {
+    sendBtn.disabled = false;
+    document.getElementById("chat-messages").scrollTop =
+      document.getElementById("chat-messages").scrollHeight;
+  }
+}
+
+// ════════════════════════════════════════════════════════════════
+// Init
+// ════════════════════════════════════════════════════════════════
+loadPapers();
+</script>
+</body>
+</html>

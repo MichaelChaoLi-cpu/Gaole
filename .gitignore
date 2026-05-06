@@ -1,4 +1,11 @@
+##self
 prompt.md
 .DS_Store
 
+##files
+.env
+
+
+##folders
 local/
+src/__pycache__/
