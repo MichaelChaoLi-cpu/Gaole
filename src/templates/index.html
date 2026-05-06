@@ -35,9 +35,9 @@
 
   /* ── Layout ── */
   .container {
-    max-width: 1100px;
+    max-width: 1600px;
     margin: 0 auto;
-    padding: 28px 20px 60px;
+    padding: 28px 28px 60px;
   }
 
   /* ── Tab bar ── */
@@ -430,6 +430,110 @@
   }
   #toast.success { background: #1c7c3e; }
   #toast.error   { background: #c0392b; }
+
+  /* ── Folder cascade ── */
+  .folder-cascade {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    align-items: center;
+    padding: 10px 12px;
+    background: #f9f9fb;
+    border-radius: 9px;
+    border: 1.5px solid #d2d2d7;
+    min-height: 46px;
+  }
+  .folder-cascade .sep { color: #c7c7cc; font-size: 0.85rem; }
+  .folder-select {
+    padding: 6px 10px;
+    border: 1.5px solid #d2d2d7;
+    border-radius: 7px;
+    font-size: 0.85rem;
+    font-family: inherit;
+    background: #fff;
+    cursor: pointer;
+    outline: none;
+    max-width: 190px;
+    color: #1d1d1f;
+  }
+  .folder-select:focus { border-color: #0071e3; box-shadow: 0 0 0 3px rgba(0,113,227,0.15); }
+  .folder-path-display {
+    margin-top: 6px;
+    font-size: 0.78rem;
+    color: #636366;
+    font-family: ui-monospace, "Cascadia Code", monospace;
+    word-break: break-all;
+  }
+  .folder-group { grid-column: 1 / -1; }
+
+  /* ── Edit modal ── */
+  .modal-backdrop {
+    position: fixed; inset: 0;
+    background: rgba(0,0,0,0.35);
+    backdrop-filter: blur(4px);
+    z-index: 200;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .modal-backdrop.hidden { display: none; }
+  .modal {
+    background: #fff;
+    border-radius: 18px;
+    padding: 32px 32px 24px;
+    width: min(700px, 94vw);
+    max-height: 90vh;
+    overflow-y: auto;
+    box-shadow: 0 12px 48px rgba(0,0,0,0.22);
+    position: relative;
+  }
+  .modal h3 { font-size: 1.05rem; font-weight: 600; margin-bottom: 20px; }
+  .modal-close {
+    position: absolute; top: 18px; right: 20px;
+    background: none; border: none; font-size: 1.3rem;
+    cursor: pointer; color: #8e8e93; line-height: 1;
+    padding: 4px 8px; border-radius: 6px;
+  }
+  .modal-close:hover { background: #f2f2f7; color: #1d1d1f; }
+  .modal-footer { display: flex; gap: 10px; justify-content: flex-end; margin-top: 24px; }
+
+  /* ── Path autocomplete ── */
+  .path-ac-list {
+    position: fixed;
+    background: #fff;
+    border: 1.5px solid #d2d2d7;
+    border-radius: 10px;
+    box-shadow: 0 6px 24px rgba(0,0,0,0.13);
+    max-height: 240px;
+    overflow-y: auto;
+    z-index: 9999;
+    font-size: 0.83rem;
+    font-family: ui-monospace, "Cascadia Code", monospace;
+    min-width: 260px;
+  }
+  .path-ac-list::-webkit-scrollbar { width: 5px; }
+  .path-ac-list::-webkit-scrollbar-thumb { background: #d2d2d7; border-radius: 10px; }
+  .path-ac-item {
+    padding: 8px 14px;
+    cursor: pointer;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    color: #1d1d1f;
+  }
+  .path-ac-item:hover, .path-ac-item.ac-active {
+    background: #e3f0fd;
+    color: #0071e3;
+  }
+
+  /* Edit button in table */
+  .btn-edit {
+    padding: 4px 12px;
+    font-size: 0.78rem;
+    background: #f2f2f7;
+    border: none; border-radius: 6px;
+    cursor: pointer; color: #0071e3; font-weight: 500;
+    transition: background 0.12s;
+  }
+  .btn-edit:hover { background: #e3f0fd; }
 </style>
 </head>
 <body>
@@ -517,6 +621,11 @@
             <option>终稿</option>
           </select>
         </div>
+        <div class="form-group folder-group">
+          <label>论文文件夹基础位置</label>
+          <div id="folder-cascade" class="folder-cascade"></div>
+          <div class="folder-path-display" id="folder-path-display">未选择</div>
+        </div>
       </div>
 
       <div class="form-footer">
@@ -553,6 +662,53 @@
           <button class="btn-send" id="send-btn" onclick="sendChat()">发送</button>
         </div>
       </div>
+    </div>
+  </div>
+</div>
+
+<!-- ── Edit Modal ── -->
+<div id="edit-modal-backdrop" class="modal-backdrop hidden" onclick="closeEditModal(event)">
+  <div class="modal" onclick="event.stopPropagation()">
+    <button class="modal-close" onclick="closeEditModal()">✕</button>
+    <h3>编辑论文信息</h3>
+    <div class="form-grid">
+      <div class="form-group">
+        <label for="e-id">论文代号</label>
+        <input id="e-id" type="text" readonly style="background:#f9f9fb;color:#8e8e93;" />
+      </div>
+      <div class="form-group">
+        <label for="e-title">论文标题</label>
+        <input id="e-title" type="text" />
+      </div>
+      <div class="form-group">
+        <label for="e-journal">当前期刊</label>
+        <input id="e-journal" type="text" />
+      </div>
+      <div class="form-group">
+        <label for="e-req">当前投稿需求</label>
+        <input id="e-req" type="text" />
+      </div>
+      <div class="form-group">
+        <label for="e-status">论文状态</label>
+        <select id="e-status">
+          <option>草稿</option><option>投稿中</option>
+          <option>已接受</option><option>已拒绝</option><option>已发表</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label for="e-stage">阶段</label>
+        <select id="e-stage">
+          <option>初稿</option><option>修改中</option><option>终稿</option>
+        </select>
+      </div>
+      <div class="form-group folder-group">
+        <label for="e-folder-base">基础位置</label>
+        <input id="e-folder-base" type="text" placeholder="/path/to/folder" />
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" onclick="closeEditModal()">取消</button>
+      <button class="btn btn-primary" onclick="saveEdit()">保存</button>
     </div>
   </div>
 </div>
@@ -606,6 +762,7 @@ function switchTab(name) {
   const idx = { list: 0, register: 1, chat: 2 }[name];
   document.querySelectorAll(".tab-btn")[idx].classList.add("active");
   if (name === "list") loadPapers();
+  if (name === "register" && !document.querySelector(".folder-select")) initFolderCascade();
 }
 
 // ════════════════════════════════════════════════════════════════
@@ -647,6 +804,8 @@ function renderPapers(papers) {
       <td class="muted">${fmtCell(p.journal)}</td>
       <td class="muted">${fmtCell(p.stage)}</td>
       <td class="muted">${fmtCell(p.requirements)}</td>
+      <td class="muted" title="${p.folder_base||''}">${p.folder_base ? '…/' + p.folder_base.split('/').slice(-2).join('/') : '<span class="muted">—</span>'}</td>
+      <td><button class="btn-edit" onclick="openEditModal('${(p.paper_id||'').replace(/'/g,"\\'")}')">编辑</button></td>
     </tr>`).join("");
 
   container.innerHTML = `
@@ -663,6 +822,8 @@ function renderPapers(papers) {
             <th>当前期刊</th>
             <th>阶段</th>
             <th>当前投稿需求</th>
+            <th>基础位置</th>
+            <th style="width:60px"></th>
           </tr>
         </thead>
         <tbody>${rows}</tbody>
@@ -686,6 +847,70 @@ async function deleteSelected() {
   } catch(e) {
     showToast("删除失败：" + e.message, "error");
   }
+}
+
+// ════════════════════════════════════════════════════════════════
+// Tab 2 — Folder cascade
+// ════════════════════════════════════════════════════════════════
+let _selectedFolderBase = "";
+
+async function initFolderCascade() {
+  const container = document.getElementById("folder-cascade");
+  container.innerHTML = "";
+  _selectedFolderBase = "";
+  updateFolderDisplay();
+  await addFolderLevel("~", container);
+}
+
+async function addFolderLevel(path, container) {
+  try {
+    const res = await fetch("/api/folders?path=" + encodeURIComponent(path));
+    const data = await res.json();
+    if (!data.dirs || !data.dirs.length) return;
+
+    // Add separator arrow if not the first dropdown
+    if (container.querySelector(".folder-select")) {
+      const sep = document.createElement("span");
+      sep.className = "sep";
+      sep.textContent = "›";
+      container.appendChild(sep);
+    }
+
+    const sel = document.createElement("select");
+    sel.className = "folder-select";
+    sel.innerHTML = '<option value="">— 选择 —</option>' +
+      data.dirs.map(d => {
+        const fullPath = data.path.replace(/\/$/, "") + "/" + d;
+        return `<option value="${fullPath}">${d}</option>`;
+      }).join("");
+
+    sel.addEventListener("change", async () => {
+      // Remove all elements added after this select
+      const allChildren = [...container.children];
+      const idx = allChildren.indexOf(sel);
+      allChildren.slice(idx + 1).forEach(el => el.remove());
+
+      if (sel.value) {
+        _selectedFolderBase = sel.value;
+        updateFolderDisplay();
+        await addFolderLevel(sel.value, container);
+      } else {
+        // Revert to parent's selected value
+        const prevSels = container.querySelectorAll(".folder-select");
+        const prevArr = [...prevSels];
+        const myIdx = prevArr.indexOf(sel);
+        _selectedFolderBase = myIdx > 0 ? prevArr[myIdx - 1].value : "";
+        updateFolderDisplay();
+      }
+    });
+
+    container.appendChild(sel);
+  } catch(e) { /* permission denied or error — silently stop */ }
+}
+
+function updateFolderDisplay() {
+  document.getElementById("folder-path-display").textContent =
+    _selectedFolderBase || "未选择";
 }
 
 // ════════════════════════════════════════════════════════════════
@@ -777,6 +1002,7 @@ async function registerPaper() {
     requirements: document.getElementById("f-req").value.trim(),
     status:       document.getElementById("f-status").value,
     stage:        document.getElementById("f-stage").value,
+    folder_base:  _selectedFolderBase,
   };
 
   const btn = document.getElementById("register-btn");
@@ -819,6 +1045,7 @@ function resetForm() {
   document.getElementById("f-stage").selectedIndex = 0;
   setStatus("parse-status", "", "");
   setStatus("register-status", "", "");
+  initFolderCascade();
 }
 
 // ════════════════════════════════════════════════════════════════
@@ -899,9 +1126,164 @@ async function sendChat() {
 }
 
 // ════════════════════════════════════════════════════════════════
+// Path autocomplete
+// ════════════════════════════════════════════════════════════════
+function attachPathAutocomplete(input) {
+  let list = null;
+  let activeIdx = -1;
+  let debounceTimer = null;
+
+  function createList() {
+    if (list) return;
+    list = document.createElement("div");
+    list.className = "path-ac-list";
+    document.body.appendChild(list);
+  }
+
+  function destroyList() {
+    if (list) { list.remove(); list = null; }
+    activeIdx = -1;
+  }
+
+  function reposition() {
+    if (!list) return;
+    const r = input.getBoundingClientRect();
+    list.style.left  = r.left + "px";
+    list.style.top   = (r.bottom + 4) + "px";
+    list.style.width = Math.max(r.width, 300) + "px";
+  }
+
+  function renderItems(paths) {
+    if (!paths.length) { destroyList(); return; }
+    createList();
+    activeIdx = -1;
+    list.innerHTML = "";
+    paths.forEach((p, i) => {
+      const item = document.createElement("div");
+      item.className = "path-ac-item";
+      item.textContent = p;
+      item.addEventListener("mousedown", e => {
+        e.preventDefault();
+        selectItem(p);
+      });
+      list.appendChild(item);
+    });
+    reposition();
+  }
+
+  function setActive(idx) {
+    const items = list ? list.querySelectorAll(".path-ac-item") : [];
+    items.forEach((el, i) => el.classList.toggle("ac-active", i === idx));
+    activeIdx = idx;
+    if (items[idx]) items[idx].scrollIntoView({ block: "nearest" });
+  }
+
+  function selectItem(path) {
+    input.value = path;
+    destroyList();
+    // If path ends with '/', immediately fetch next level
+    if (path.endsWith("/")) fetchSuggestions(path);
+  }
+
+  async function fetchSuggestions(val) {
+    if (!val) { destroyList(); return; }
+    try {
+      const res = await fetch("/api/path-complete?path=" + encodeURIComponent(val));
+      const paths = await res.json();
+      renderItems(paths);
+    } catch { destroyList(); }
+  }
+
+  input.addEventListener("input", () => {
+    clearTimeout(debounceTimer);
+    debounceTimer = setTimeout(() => fetchSuggestions(input.value), 160);
+  });
+
+  input.addEventListener("keydown", e => {
+    if (!list) return;
+    const items = list.querySelectorAll(".path-ac-item");
+    if (e.key === "ArrowDown") {
+      e.preventDefault();
+      setActive(Math.min(activeIdx + 1, items.length - 1));
+    } else if (e.key === "ArrowUp") {
+      e.preventDefault();
+      setActive(Math.max(activeIdx - 1, 0));
+    } else if (e.key === "Enter" && activeIdx >= 0) {
+      e.preventDefault();
+      selectItem(items[activeIdx].textContent);
+    } else if (e.key === "Escape") {
+      destroyList();
+    } else if (e.key === "Tab" && activeIdx >= 0) {
+      e.preventDefault();
+      selectItem(items[activeIdx].textContent);
+    }
+  });
+
+  input.addEventListener("blur", () => setTimeout(destroyList, 150));
+  window.addEventListener("scroll", reposition, true);
+  window.addEventListener("resize", reposition);
+}
+
+// ════════════════════════════════════════════════════════════════
+// Edit modal
+// ════════════════════════════════════════════════════════════════
+let _editingId = null;
+
+function openEditModal(paper_id) {
+  const p = _papers.find(x => x.paper_id === paper_id);
+  if (!p) return;
+  _editingId = paper_id;
+
+  document.getElementById("e-id").value          = p.paper_id    || "";
+  document.getElementById("e-title").value       = p.title       || "";
+  document.getElementById("e-journal").value     = p.journal     || "";
+  document.getElementById("e-req").value         = p.requirements|| "";
+  document.getElementById("e-folder-base").value = p.folder_base || "";
+  setSelect("e-status", p.status);
+  setSelect("e-stage",  p.stage);
+
+  document.getElementById("edit-modal-backdrop").classList.remove("hidden");
+}
+
+function closeEditModal(e) {
+  if (e && e.target !== document.getElementById("edit-modal-backdrop")) return;
+  document.getElementById("edit-modal-backdrop").classList.add("hidden");
+  _editingId = null;
+}
+
+async function saveEdit() {
+  if (!_editingId) return;
+  const updated = {
+    title:        document.getElementById("e-title").value.trim(),
+    journal:      document.getElementById("e-journal").value.trim(),
+    requirements: document.getElementById("e-req").value.trim(),
+    status:       document.getElementById("e-status").value,
+    stage:        document.getElementById("e-stage").value,
+    folder_base:  document.getElementById("e-folder-base").value.trim(),
+  };
+  try {
+    const res = await fetch(`/api/papers/${encodeURIComponent(_editingId)}`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(updated),
+    });
+    const data = await res.json();
+    if (data.error) throw new Error(data.error);
+    showToast("已保存", "success");
+    document.getElementById("edit-modal-backdrop").classList.add("hidden");
+    _editingId = null;
+    await loadPapers();
+  } catch(e) {
+    showToast("保存失败：" + e.message, "error");
+  }
+}
+
+// ════════════════════════════════════════════════════════════════
 // Init
 // ════════════════════════════════════════════════════════════════
 loadPapers();
+initFolderCascade();
+attachPathAutocomplete(document.getElementById("e-folder-base"));
 </script>
 </body>
 </html>

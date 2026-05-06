@@ -81,6 +81,57 @@ def delete_paper(paper_id):
     save_papers(papers)
     return jsonify({"ok": True})
 
+@app.route("/api/papers/<paper_id>", methods=["PUT"])
+def update_paper(paper_id):
+    data = request.get_json(force=True)
+    papers = load_papers()
+    for i, p in enumerate(papers):
+        if p.get("paper_id") == paper_id:
+            papers[i] = {**p, **data, "paper_id": paper_id}
+            save_papers(papers)
+            return jsonify({"ok": True})
+    return jsonify({"error": "论文不存在"}), 404
+
+@app.route("/api/path-complete")
+def path_complete():
+    partial = request.args.get("path", "")
+    partial = os.path.expanduser(partial)
+    if os.path.isdir(partial):
+        directory, prefix = partial, ""
+    else:
+        directory = os.path.dirname(partial) or "/"
+        prefix = os.path.basename(partial)
+    if not os.path.isdir(directory):
+        return jsonify([])
+    try:
+        results = []
+        for name in sorted(os.listdir(directory)):
+            if name.startswith("."):
+                continue
+            if prefix and not name.lower().startswith(prefix.lower()):
+                continue
+            full = os.path.join(directory, name)
+            if os.path.isdir(full):
+                results.append(full + "/")
+        return jsonify(results[:18])
+    except PermissionError:
+        return jsonify([])
+
+@app.route("/api/folders")
+def list_folders():
+    path = request.args.get("path", "~")
+    path = os.path.expanduser(path)
+    if not os.path.isdir(path):
+        return jsonify({"path": path, "dirs": []}), 400
+    try:
+        dirs = sorted([
+            d for d in os.listdir(path)
+            if os.path.isdir(os.path.join(path, d)) and not d.startswith(".")
+        ])
+    except PermissionError:
+        dirs = []
+    return jsonify({"path": path, "dirs": dirs})
+
 @app.route("/api/chat", methods=["POST"])
 def chat():
     data = request.get_json(force=True)
