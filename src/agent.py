@@ -1,5 +1,6 @@
 import json
 import os
+import re
 
 from dotenv import load_dotenv
 from google import genai
@@ -92,3 +93,17 @@ def chat_with_papers(user_message: str, papers: list) -> str:
         contents=prompt,
     )
     return response.text
+
+
+def parse_deadline_from_email(email_text: str) -> str:
+    """Extract revision/submission deadline from email text. Returns YYYY-MM-DD or ''."""
+    prompt = f"""从以下邮件内容中找出截止日期（修改截止日期、revision deadline、due date、请在XX前提交等）。
+只返回 YYYY-MM-DD 格式的日期字符串，找不到则返回空字符串，不要任何其他内容。
+
+邮件内容：
+{email_text[:4000]}"""
+
+    client = _get_client()
+    response = client.models.generate_content(model=_MODEL, contents=prompt)
+    raw = response.text.strip().strip('"\'').strip()
+    return raw if re.match(r'^\d{4}-\d{2}-\d{2}$', raw) else ""

@@ -1,4 +1,4 @@
-import io, json, os, sys
+import io, json, os, re, sys
 from flask import Flask, jsonify, render_template, request
 
 _SRC_DIR = os.path.dirname(__file__)
@@ -6,7 +6,7 @@ if _SRC_DIR not in sys.path:
     sys.path.insert(0, _SRC_DIR)
 
 from storage import load_papers, save_papers, create_paper_folder, save_docx_to_folder
-from agent import extract_paper_info, chat_with_papers
+from agent import extract_paper_info, chat_with_papers, parse_deadline_from_email
 
 app = Flask(__name__, template_folder="templates")
 
@@ -14,9 +14,60 @@ app = Flask(__name__, template_folder="templates")
 def index():
     return render_template("index.html")
 
+def _extract_last_journal(log_path: str) -> str:
+    """Parse submission_log.txt and return the journal name from the last entry."""
+    try:
+        with open(log_path, "r", encoding="utf-8", errors="replace") as f:
+            lines = [l.strip() for l in f if l.strip()]
+        if not lines:
+            return ""
+        patterns = [
+            r'投稿[至到：:\s]\s*(.+)',
+            r'[Ss]ubmit(?:ted)?\s+to\s+(.+)',
+            r'[Jj]ournal[：:\s]+(.+)',
+            r'期刊[：:\s]+(.+)',
+            r'→\s*(.+)',
+        ]
+        for line in reversed(lines):
+            for pat in patterns:
+                m = re.search(pat, line)
+                if m:
+                    return m.group(1).strip().rstrip('。.,;；，')
+        # Fallback: last non-date-only line
+        for line in reversed(lines):
+            if not re.match(r'^[\d\-/\s年月日]+$', line):
+                return line
+        return ""
+    except Exception:
+        return ""
+
 @app.route("/api/papers", methods=["GET"])
 def get_papers():
-    return jsonify(load_papers())
+    papers = load_papers()
+    for p in papers:
+        fb = p.get("folder_base", "")
+        log_path = os.path.join(fb, "submission_log.txt") if fb else ""
+        has_log = bool(fb and os.path.isfile(log_path))
+        p["has_log"] = has_log
+        if has_log:
+            last_journal = _extract_last_journal(log_path)
+            p["last_journal"] = last_journal
+    return jsonify(papers)
+
+@app.route("/api/papers/<paper_id>/submission-log", methods=["GET"])
+def get_submission_log(paper_id):
+    paper = next((p for p in load_papers() if p.get("paper_id") == paper_id), None)
+    if not paper:
+        return jsonify({"error": "论文不存在"}), 404
+    fb = paper.get("folder_base", "")
+    if not fb:
+        return jsonify({"error": "未设置文件夹位置"}), 404
+    log_path = os.path.join(fb, "submission_log.txt")
+    if not os.path.isfile(log_path):
+        return jsonify({"error": "未找到 submission_log.txt"}), 404
+    with open(log_path, "r", encoding="utf-8", errors="replace") as f:
+        content = f.read()
+    return jsonify({"content": content})
 
 @app.route("/api/papers/parse", methods=["POST"])
 def parse_paper():
@@ -131,6 +182,18 @@ def list_folders():
     except PermissionError:
         dirs = []
     return jsonify({"path": path, "dirs": dirs})
+
+@app.route("/api/parse-deadline", methods=["POST"])
+def parse_deadline():
+    data = request.get_json(force=True)
+    text = data.get("text", "").strip()
+    if not text:
+        return jsonify({"error": "内容为空"}), 400
+    try:
+        date_str = parse_deadline_from_email(text)
+        return jsonify({"date": date_str})
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500
 
 @app.route("/api/chat", methods=["POST"])
 def chat():

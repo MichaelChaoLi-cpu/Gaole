@@ -35,9 +35,9 @@
 
   /* ── Layout ── */
   .container {
-    max-width: 1600px;
+    max-width: 1920px;
     margin: 0 auto;
-    padding: 28px 28px 60px;
+    padding: 28px 36px 60px;
   }
 
   /* ── Tab bar ── */
@@ -181,6 +181,9 @@
   .badge-accept  { background: #d1f5e0; color: #1c7c3e; }
   .badge-reject  { background: #fde8e7; color: #c0392b; }
   .badge-pub     { background: #fef9e7; color: #a07c00; }
+  .badge-s1      { background: #f2f2f7; color: #636366; }
+  .badge-s2      { background: #fff4e5; color: #b25000; }
+  .badge-s3      { background: #e8f5e9; color: #2e7d32; }
 
   /* ── Empty state ── */
   .empty-state {
@@ -466,6 +469,33 @@
   }
   .folder-group { grid-column: 1 / -1; }
 
+  /* ── Email parse area ── */
+  .email-parse-area { grid-column: 1 / -1; margin-top: -6px; }
+  .email-parse-toggle {
+    font-size: 0.8rem; color: #0071e3; cursor: pointer;
+    display: inline-flex; align-items: center; gap: 4px;
+    user-select: none; margin-bottom: 6px;
+  }
+  .email-parse-toggle:hover { text-decoration: underline; }
+  .email-parse-box {
+    display: none;
+    flex-direction: column;
+    gap: 8px;
+    padding: 12px 14px;
+    background: #f9f9fb;
+    border: 1.5px solid #d2d2d7;
+    border-radius: 9px;
+  }
+  .email-parse-box textarea {
+    width: 100%; min-height: 90px; max-height: 220px;
+    padding: 9px 12px;
+    border: 1.5px solid #d2d2d7; border-radius: 7px;
+    font-size: 0.85rem; font-family: inherit;
+    resize: vertical; outline: none; background: #fff;
+  }
+  .email-parse-box textarea:focus { border-color: #0071e3; box-shadow: 0 0 0 3px rgba(0,113,227,0.15); }
+  .email-parse-row { display: flex; align-items: center; gap: 10px; }
+
   /* ── Edit modal ── */
   .modal-backdrop {
     position: fixed; inset: 0;
@@ -523,6 +553,20 @@
     background: #e3f0fd;
     color: #0071e3;
   }
+
+  /* Action buttons in table */
+  .btn-log {
+    padding: 4px 12px;
+    font-size: 0.78rem;
+    background: #f2f2f7;
+    border: none; border-radius: 6px;
+    cursor: pointer; color: #636366; font-weight: 500;
+    transition: background 0.12s;
+    margin-right: 4px;
+  }
+  .btn-log.has-log { color: #8944ab; background: #f5eeff; }
+  .btn-log.has-log:hover { background: #ecdeff; }
+  .btn-log:disabled { opacity: 0.38; cursor: not-allowed; }
 
   /* Edit button in table */
   .btn-edit {
@@ -600,8 +644,24 @@
           <input id="f-journal" type="text" placeholder="期刊名称" />
         </div>
         <div class="form-group">
-          <label for="f-req">当前投稿需求</label>
-          <input id="f-req" type="text" placeholder="例如：修改后再审" />
+          <label for="f-req" style="display:none">当前投稿需求</label>
+          <input id="f-req" type="hidden" />
+        </div>
+        <div class="form-group">
+          <label for="f-deadline">阶段截止日期</label>
+          <input id="f-deadline" type="date" />
+        </div>
+        <div class="form-group email-parse-area">
+          <span class="email-parse-toggle" onclick="toggleEmailParse('f')">
+            📧 从邮件内容解析截止日期
+          </span>
+          <div class="email-parse-box" id="f-email-parse-box">
+            <textarea id="f-email-text" placeholder="粘贴邮件正文内容…"></textarea>
+            <div class="email-parse-row">
+              <button class="btn btn-secondary" onclick="parseEmailDeadline('f')">解析</button>
+              <span id="f-email-status" style="font-size:0.82rem"></span>
+            </div>
+          </div>
         </div>
         <div class="form-group">
           <label for="f-status">论文状态</label>
@@ -689,6 +749,22 @@
         <input id="e-req" type="text" />
       </div>
       <div class="form-group">
+        <label for="e-deadline">阶段截止日期</label>
+        <input id="e-deadline" type="date" />
+      </div>
+      <div class="form-group email-parse-area">
+        <span class="email-parse-toggle" onclick="toggleEmailParse('e')">
+          📧 从邮件内容解析截止日期
+        </span>
+        <div class="email-parse-box" id="e-email-parse-box">
+          <textarea id="e-email-text" placeholder="粘贴邮件正文内容…"></textarea>
+          <div class="email-parse-row">
+            <button class="btn btn-secondary" onclick="parseEmailDeadline('e')">解析</button>
+            <span id="e-email-status" style="font-size:0.82rem"></span>
+          </div>
+        </div>
+      </div>
+      <div class="form-group">
         <label for="e-status">论文状态</label>
         <select id="e-status">
           <option>草稿</option><option>投稿中</option>
@@ -709,6 +785,24 @@
     <div class="modal-footer">
       <button class="btn btn-secondary" onclick="closeEditModal()">取消</button>
       <button class="btn btn-primary" onclick="saveEdit()">保存</button>
+    </div>
+  </div>
+</div>
+
+<!-- ── Submission Log Modal ── -->
+<div id="log-modal-backdrop" class="modal-backdrop hidden" onclick="closeLogModal(event)">
+  <div class="modal" style="width:min(780px,94vw)" onclick="event.stopPropagation()">
+    <button class="modal-close" onclick="closeLogModal()">✕</button>
+    <h3 id="log-modal-title">投稿记录</h3>
+    <pre id="log-content" style="
+      background:#f9f9fb; border-radius:9px; padding:16px 18px;
+      font-family:ui-monospace,'Cascadia Code',monospace; font-size:0.82rem;
+      line-height:1.65; white-space:pre-wrap; word-break:break-word;
+      max-height:60vh; overflow-y:auto; color:#1d1d1f;
+      border:1.5px solid #e5e5ea;
+    "></pre>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" onclick="closeLogModal()">关闭</button>
     </div>
   </div>
 </div>
@@ -750,6 +844,41 @@ function statusBadge(status) {
 
 function fmtCell(v) {
   return v ? v : '<span class="muted">—</span>';
+}
+
+function deadlineCell(p) {
+  const dl = p.deadline || "";
+  const warn = (p.stage === "修改中" && !dl);
+  if (warn) return '<span style="color:#c0392b;font-size:0.82rem">⚠ 未填写</span>';
+  if (!dl)  return '<span class="muted">—</span>';
+  const d   = new Date(dl);
+  const now = new Date(); now.setHours(0,0,0,0);
+  const diff = Math.round((d - now) / 86400000);
+  if (diff < 0)  return `<span style="color:#c0392b;font-weight:600" title="已逾期 ${-diff} 天">${dl} ⚠</span>`;
+  if (diff <= 7) return `<span style="color:#b25000;font-weight:600" title="还剩 ${diff} 天">${dl}</span>`;
+  return `<span class="muted">${dl}</span>`;
+}
+
+function stageBadge(stage) {
+  const map = {
+    "初稿":  "badge-s1",
+    "修改中": "badge-s2",
+    "终稿":  "badge-s3",
+  };
+  const cls = map[stage] || "badge-draft";
+  return stage ? `<span class="badge ${cls}">${stage}</span>` : '<span class="muted">—</span>';
+}
+
+function journalCell(p) {
+  const fromLog  = p.last_journal || "";
+  const saved    = p.journal      || "";
+  if (fromLog) {
+    const tip = saved && saved !== fromLog
+      ? `title="来自投稿记录（手动值：${saved}）"`
+      : 'title="来自投稿记录"';
+    return `<span ${tip} style="color:#8944ab">${fromLog} <sup style="font-size:0.65em;opacity:.7">log</sup></span>`;
+  }
+  return fmtCell(saved);
 }
 
 // ════════════════════════════════════════════════════════════════
@@ -801,11 +930,16 @@ function renderPapers(papers) {
       <td><strong>${fmtCell(p.paper_id)}</strong></td>
       <td>${fmtCell(p.title)}</td>
       <td>${statusBadge(p.status)}</td>
-      <td class="muted">${fmtCell(p.journal)}</td>
-      <td class="muted">${fmtCell(p.stage)}</td>
-      <td class="muted">${fmtCell(p.requirements)}</td>
+      <td class="muted">${journalCell(p)}</td>
+      <td>${stageBadge(p.stage)}</td>
+      <td>${deadlineCell(p)}</td>
       <td class="muted" title="${p.folder_base||''}">${p.folder_base ? '…/' + p.folder_base.split('/').slice(-2).join('/') : '<span class="muted">—</span>'}</td>
-      <td><button class="btn-edit" onclick="openEditModal('${(p.paper_id||'').replace(/'/g,"\\'")}')">编辑</button></td>
+      <td style="white-space:nowrap">
+        <button class="btn-log ${p.has_log ? 'has-log' : ''}"
+          ${p.has_log ? `onclick="openLogModal('${(p.paper_id||'').replace(/'/g,"\\'")}')"` : 'disabled'}
+          title="${p.has_log ? '查看投稿记录' : '未找到 submission_log.txt'}">📋 记录</button>
+        <button class="btn-edit" onclick="openEditModal('${(p.paper_id||'').replace(/'/g,"\\'")}')">编辑</button>
+      </td>
     </tr>`).join("");
 
   container.innerHTML = `
@@ -821,9 +955,9 @@ function renderPapers(papers) {
             <th>论文状态</th>
             <th>当前期刊</th>
             <th>阶段</th>
-            <th>当前投稿需求</th>
+            <th>阶段截止日期</th>
             <th>基础位置</th>
-            <th style="width:60px"></th>
+            <th style="width:120px"></th>
           </tr>
         </thead>
         <tbody>${rows}</tbody>
@@ -995,13 +1129,20 @@ async function registerPaper() {
   const paper_id = document.getElementById("f-id").value.trim();
   if (!paper_id) { showToast("论文代号不能为空", "error"); return; }
 
+  const stage    = document.getElementById("f-stage").value;
+  const deadline = document.getElementById("f-deadline").value;
+  if (stage === "修改中" && !deadline) {
+    showToast("阶段为「修改中」时，截止日期不能为空", "error"); return;
+  }
+
   const paper = {
     paper_id,
     title:        document.getElementById("f-title").value.trim(),
     journal:      document.getElementById("f-journal").value.trim(),
     requirements: document.getElementById("f-req").value.trim(),
     status:       document.getElementById("f-status").value,
-    stage:        document.getElementById("f-stage").value,
+    stage,
+    deadline,
     folder_base:  _selectedFolderBase,
   };
 
@@ -1040,7 +1181,7 @@ function resetForm() {
   document.getElementById("docx-file").value = "";
   document.getElementById("file-name-display").style.display = "none";
   document.getElementById("parse-btn").disabled = true;
-  ["f-id","f-title","f-journal","f-req"].forEach(id => document.getElementById(id).value = "");
+  ["f-id","f-title","f-journal","f-req","f-deadline"].forEach(id => document.getElementById(id).value = "");
   document.getElementById("f-status").selectedIndex = 0;
   document.getElementById("f-stage").selectedIndex = 0;
   setStatus("parse-status", "", "");
@@ -1122,6 +1263,70 @@ async function sendChat() {
     sendBtn.disabled = false;
     document.getElementById("chat-messages").scrollTop =
       document.getElementById("chat-messages").scrollHeight;
+  }
+}
+
+// ════════════════════════════════════════════════════════════════
+// Submission log modal
+// ════════════════════════════════════════════════════════════════
+async function openLogModal(paper_id) {
+  const p = _papers.find(x => x.paper_id === paper_id);
+  document.getElementById("log-modal-title").textContent =
+    `投稿记录 — ${p ? (p.title || paper_id) : paper_id}`;
+  const pre = document.getElementById("log-content");
+  pre.textContent = "加载中…";
+  document.getElementById("log-modal-backdrop").classList.remove("hidden");
+  try {
+    const res = await fetch(`/api/papers/${encodeURIComponent(paper_id)}/submission-log`);
+    const data = await res.json();
+    pre.textContent = data.error ? `⚠ ${data.error}` : data.content;
+  } catch(e) {
+    pre.textContent = `请求失败：${e.message}`;
+  }
+}
+
+function closeLogModal(e) {
+  if (e && e.target !== document.getElementById("log-modal-backdrop")) return;
+  document.getElementById("log-modal-backdrop").classList.add("hidden");
+}
+
+// ════════════════════════════════════════════════════════════════
+// Email deadline parse
+// ════════════════════════════════════════════════════════════════
+function toggleEmailParse(prefix) {
+  const box = document.getElementById(`${prefix}-email-parse-box`);
+  const open = box.style.display === "flex";
+  box.style.display = open ? "none" : "flex";
+  if (!open) document.getElementById(`${prefix}-email-text`).focus();
+}
+
+async function parseEmailDeadline(prefix) {
+  const text = document.getElementById(`${prefix}-email-text`).value.trim();
+  const statusEl = document.getElementById(`${prefix}-email-status`);
+  if (!text) { statusEl.textContent = "请先粘贴邮件内容"; statusEl.style.color = "#c0392b"; return; }
+
+  statusEl.innerHTML = '<span style="color:#0071e3">解析中…</span>';
+  try {
+    const res  = await fetch("/api/parse-deadline", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text }),
+    });
+    const data = await res.json();
+    if (data.error) throw new Error(data.error);
+    if (!data.date) {
+      statusEl.innerHTML = '<span style="color:#b25000">未找到截止日期</span>';
+      return;
+    }
+    document.getElementById(`${prefix}-deadline`).value = data.date;
+    statusEl.innerHTML = `<span style="color:#1c7c3e">✓ 已填入 ${data.date}</span>`;
+    // Collapse the box after success
+    setTimeout(() => {
+      document.getElementById(`${prefix}-email-parse-box`).style.display = "none";
+      statusEl.textContent = "";
+    }, 1800);
+  } catch(e) {
+    statusEl.innerHTML = `<span style="color:#c0392b">失败：${e.message}</span>`;
   }
 }
 
@@ -1238,6 +1443,7 @@ function openEditModal(paper_id) {
   document.getElementById("e-title").value       = p.title       || "";
   document.getElementById("e-journal").value     = p.journal     || "";
   document.getElementById("e-req").value         = p.requirements|| "";
+  document.getElementById("e-deadline").value    = p.deadline    || "";
   document.getElementById("e-folder-base").value = p.folder_base || "";
   setSelect("e-status", p.status);
   setSelect("e-stage",  p.stage);
@@ -1253,12 +1459,18 @@ function closeEditModal(e) {
 
 async function saveEdit() {
   if (!_editingId) return;
+  const stage    = document.getElementById("e-stage").value;
+  const deadline = document.getElementById("e-deadline").value;
+  if (stage === "修改中" && !deadline) {
+    showToast("阶段为「修改中」时，截止日期不能为空", "error"); return;
+  }
   const updated = {
     title:        document.getElementById("e-title").value.trim(),
     journal:      document.getElementById("e-journal").value.trim(),
     requirements: document.getElementById("e-req").value.trim(),
     status:       document.getElementById("e-status").value,
-    stage:        document.getElementById("e-stage").value,
+    stage,
+    deadline,
     folder_base:  document.getElementById("e-folder-base").value.trim(),
   };
   try {
